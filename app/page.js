@@ -1,0 +1,39 @@
+'use client';
+import {useEffect,useState} from 'react';
+import {Building2,LayoutDashboard,Home,Search,Users,CalendarDays,ClipboardList,KeyRound,Wallet,Wrench,FolderOpen,FileText,Plus,Pencil,Trash2,RefreshCw,LogOut} from 'lucide-react';
+
+const nav=[
+ ['dashboard','Dashboard',LayoutDashboard],['properties','Properties',Building2],['units','Units',Home],
+ ['listings','Listings',Search],['inquiries','Inquiries',Users],['visits','Site Visits',CalendarDays],
+ ['applications','Applications',ClipboardList],['leases','Leases',KeyRound],['rent','Rent Schedule',Wallet],
+ ['deposits','Deposits',Wallet],['maintenance','Maintenance',Wrench],['documents','Documents',FolderOpen],['payments','Payments',FileText]
+];
+const labels={properties:'Properties',units:'Units',listings:'Listings',inquiries:'Inquiries',visits:'Site Visits',applications:'Applications',leases:'Leases',rent:'Rent Schedule',deposits:'Deposits',maintenance:'Maintenance',documents:'Documents',payments:'Payments'};
+const fields={
+ properties:['name','city','type','owner','status'],units:['property','unit','bedrooms','rent','status'],
+ listings:['title','property','rent','status'],inquiries:['name','email','message','status'],
+ visits:['prospect','date','time','status'],applications:['applicant','listing','income','status'],
+ leases:['tenant','unit','start','end','rent','status'],rent:['tenant','dueDate','amount','status'],
+ deposits:['tenant','amount','held','status'],maintenance:['unit','title','priority','assignedTo','status'],
+ documents:['name','type','status'],payments:['tenant','amount','method','reference','status']
+};
+const title=s=>s.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase());
+export default function Page(){
+ const [active,setActive]=useState('dashboard'),[records,setRecords]=useState([]),[counts,setCounts]=useState({});
+ const [modal,setModal]=useState(false),[editing,setEditing]=useState(null),[form,setForm]=useState({}),[search,setSearch]=useState('');
+ const load=async()=>{if(active==='dashboard'){const r=await fetch('/api/dashboard');setCounts(await r.json());}else{const r=await fetch(`/api/${active}`);setRecords(await r.json());}};
+ useEffect(()=>{load()},[active]);
+ const openNew=()=>{setEditing(null);setForm({});setModal(true)};
+ const edit=row=>{setEditing(row);setForm(Object.fromEntries(fields[active].map(f=>[f,row[f]??''])));setModal(true)};
+ const save=async e=>{e.preventDefault();const url=editing?`/api/${active}/${editing.id}`:`/api/${active}`;await fetch(url,{method:editing?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(form)});setModal(false);load()};
+ const remove=async id=>{if(confirm('Delete this record?')){await fetch(`/api/${active}/${id}`,{method:'DELETE'});load()}};
+ const shown=records.filter(r=>Object.values(r).join(' ').toLowerCase().includes(search.toLowerCase()));
+ return <div className="min-h-screen flex">
+  <aside className="hidden md:flex w-64 bg-slate-900 text-white flex-col"><div className="p-6 border-b border-white/10"><div className="flex gap-3 items-center"><Building2 className="text-teal-300"/><div><b className="text-xl">PropertySphere</b><p className="text-[10px] text-slate-400">PROPERTY OPERATIONS</p></div></div></div><p className="px-5 pt-6 pb-2 text-xs text-slate-500">WORKSPACE</p><nav className="px-3 space-y-1 flex-1">{nav.map(([key,label,Icon])=><button key={key} onClick={()=>setActive(key)} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm ${active===key?'bg-teal-400 text-slate-950 font-semibold':'text-slate-300 hover:bg-white/10'}`}><Icon size={17}/>{label}</button>)}</nav><div className="p-4 text-xs text-slate-400 border-t border-white/10">Local Demo Workspace</div></aside>
+  <main className="flex-1 min-w-0"><header className="h-16 bg-white border-b flex items-center justify-between px-5"><span className="text-sm text-slate-500">Workspace / <b className="text-slate-900">{active==='dashboard'?'Dashboard':labels[active]}</b></span><span className="text-sm text-slate-500">Workspace Admin</span></header>
+   <section className="p-5 md:p-8 max-w-7xl mx-auto"><div className="flex flex-wrap justify-between items-end gap-3 mb-6"><div><p className="text-xs font-bold tracking-widest text-teal-700 mb-2">{active==='dashboard'?'OVERVIEW':'MANAGEMENT'}</p><h1 className="text-3xl font-bold">{active==='dashboard'?'Property Operations':labels[active]}</h1><p className="text-slate-500 mt-1">Manage property listings, rentals and facility activity.</p></div>{active==='dashboard'?<button onClick={load} className="bg-white border rounded-lg px-4 py-2 flex gap-2 items-center"><RefreshCw size={16}/>Refresh</button>:<button onClick={openNew} className="bg-slate-900 text-white rounded-lg px-4 py-2 flex gap-2 items-center"><Plus size={16}/>Add Record</button>}</div>
+   {active==='dashboard'?<><div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">{[['Properties',counts.properties],['Units',counts.units],['Listings',counts.listings],['Maintenance Requests',counts.maintenance]].map(([l,v])=><div key={l} className="bg-white border rounded-xl p-5"><p className="text-sm text-slate-500">{l}</p><p className="text-3xl font-bold mt-2">{v??0}</p><p className="text-xs text-slate-400 mt-1">Sample workspace data</p></div>)}</div><div className="bg-white border rounded-xl p-5"><h2 className="font-bold mb-4">Workspace Modules</h2><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{nav.slice(1).map(([key,label,Icon])=><button key={key} onClick={()=>setActive(key)} className="border rounded-lg p-4 flex items-center gap-3 hover:border-teal-500 text-left"><Icon className="text-teal-700" size={19}/><span className="text-sm font-medium">{label}</span></button>)}</div></div></>:<div className="bg-white border rounded-xl overflow-hidden"><div className="p-4 border-b flex justify-between items-center gap-3"><span className="text-sm text-slate-500">{shown.length} records</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search records..." className="border rounded-lg px-3 py-2 text-sm w-56 max-w-full"/></div><div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50"><tr>{fields[active].map(f=><th key={f} className="text-left p-3 text-slate-500 whitespace-nowrap">{title(f)}</th>)}<th className="p-3 text-left text-slate-500">Actions</th></tr></thead><tbody>{shown.map(row=><tr key={row.id} className="border-t"><>{fields[active].map(f=><td key={f} className="p-3 whitespace-nowrap">{row[f]||'—'}</td>)}</><td className="p-3"><div className="flex gap-2"><button onClick={()=>edit(row)} className="text-blue-600"><Pencil size={16}/></button><button onClick={()=>remove(row.id)} className="text-red-600"><Trash2 size={16}/></button></div></td></tr>)}</tbody></table>{shown.length===0&&<p className="p-10 text-center text-slate-400">No records found.</p>}</div></div>}<p className="text-xs text-slate-400 mt-5">Prototype workspace: sample data is stored in memory and resets when the server restarts.</p></section>
+  </main>
+  {modal&&<div className="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50"><form onSubmit={save} className="bg-white rounded-xl p-6 w-full max-w-xl max-h-[90vh] overflow-y-auto"><div className="flex justify-between mb-5"><h2 className="font-bold text-lg">{editing?'Edit':'Add'} {labels[active]}</h2><button type="button" onClick={()=>setModal(false)}>✕</button></div><div className="grid sm:grid-cols-2 gap-4">{fields[active].map(f=><label key={f} className="text-sm">{title(f)}<input required value={form[f]??''} onChange={e=>setForm({...form,[f]:e.target.value})} className="w-full border rounded-lg p-2.5 mt-1"/></label>)}</div><div className="flex justify-end gap-2 mt-6"><button type="button" onClick={()=>setModal(false)} className="border rounded-lg px-4 py-2">Cancel</button><button className="bg-teal-600 text-white rounded-lg px-4 py-2">Save</button></div></form></div>}
+ </div>;
+}
